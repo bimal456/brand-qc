@@ -134,11 +134,25 @@ def md_parts(md_text, play_path, host, images, img, design_dir="", ctx=None):
     def fix_link(m):
         href, rest = m.group(1), m.group(2)
         if href.rstrip("/") == play_path.rstrip("/"):
-            return f'<a href="{play_path}" rel="nofollow sponsored" class="cta-inline"{rest}>'
+            return f'<a href="{play_path}" rel="nofollow sponsored" class="play-text"{rest}>'
         if href.startswith("http") and host not in href:
             return f'<a href="{href}" rel="nofollow noopener" target="_blank"{rest}>'
         return m.group(0)
     h = re.sub(r'<a href="([^"]+)"([^>]*)>', fix_link, h)
+
+    # [[cta]] / [[cta: label]] markers -> real CTA buttons (labels rotate; design may supply blocks/cta_inline.html)
+    labels = [x.strip() for x in str((ctx or {}).get("cta_labels", "")).split("|") if x.strip()] \
+        or [str((ctx or {}).get("cta_play", "") or "Play")]
+    tpl_p = os.path.join(design_dir, "templates", "blocks", "cta_inline.html") if design_dir else ""
+    tpl_inline = open(tpl_p, encoding="utf-8").read() if tpl_p and os.path.exists(tpl_p) else \
+        '<div class="cta-inline-wrap"><a class="btn btn-main" href="{{play}}" rel="nofollow sponsored">{{label}}</a></div>'
+    counter = {"n": 0}
+
+    def cta_button(m):
+        label = (m.group(1) or "").strip() or labels[counter["n"] % len(labels)]
+        counter["n"] += 1
+        return tpl_inline.replace("{{play}}", play_path).replace("{{label}}", E(label))
+    h = re.sub(r"<p>\s*\[\[cta(?::\s*([^\]]*))?\]\]\s*</p>", cta_button, h, flags=re.I)
     h = re.sub(r"\[VERIFY:([^\]]*)\]", r'<mark class="verify">[VERIFY:\1]</mark>', h)
     h = re.sub(r"<table>", '<div class="tbl"><table>', h)
     h = re.sub(r"</table>", "</table></div>", h)
@@ -311,9 +325,13 @@ def main():
                 elif kind == "content":
                     c["sections"] = sections
                     c["intro_if_no_hero"] = "" if "hero" in order else intro
+                    toc_on = theme.get("toc") and site.get("site_type", "brand") != "brand"  # brand sites: no TOC
                     c["toc"] = ("".join(f'<li><button type="button" data-jump="{sid}">{E(t2)}</button></li>'
-                                        for sid, t2 in toc) if theme.get("toc") and toc else "")
-                blocks.append(fill(t, c))
+                                        for sid, t2 in toc) if toc_on and toc else "")
+                out_block = fill(t, c)
+                if kind == "content" and not c.get("toc"):
+                    out_block = re.sub(r'<aside class="toc">.*?</aside>', "", out_block, flags=re.S)
+                blocks.append(out_block)
             ctx["blocks"] = "\n".join(blocks)
             here = f'href="{url_for(g["prefix"], meta.get("slug", "/"))}"'
             for part in ("header", "sidebar", "footer"):

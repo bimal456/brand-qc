@@ -106,3 +106,5 @@ mark.verify{background:#ffe08a;color:#000;padding:0 3px}.fig{margin:20px 0}.fig 
 .vis .v-tiers{display:flex;align-items:flex-end;gap:8px;padding:0;margin:0;list-style:none;min-height:150px}
 .v-tiers li{flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;border-radius:var(--radius,12px) var(--radius,12px) 4px 4px;height:calc(50px + var(--lvl)*25px);background:linear-gradient(180deg,var(--vis-accent),color-mix(in srgb,var(--vis-accent) 45%,transparent));color:var(--vis-on)}
 .v-tiers b{font-size:14px}.v-tiers span{font-size:12px;opacity:.85}
+/* in-content CTA button rendered from a [[cta]] marker */
+.cta-inline-wrap{margin:24px 0;text-align:center}

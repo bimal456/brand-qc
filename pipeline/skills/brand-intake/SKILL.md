@@ -20,8 +20,9 @@ Required: **brand**, **geo(s)**, **domain**. Ask in one question round only for 
 
 ## 2. Verify brand facts
 Open the brand's real site in the user's browser (Chrome). Read the footer, bonus terms and cashier pages. Record each fact with its source URL and today's date:
-- licence: regulator and licence number, with a source (the brand's footer or terms page, or the regulator's register). This fact may appear on the site, so store it with a source and without `"publish": false`; without a source it stays unverified and the site does not mention a licence
-- operator company and registration number: only to confirm the brand is real. Store them with `"publish": false`; they never appear on the site
+- licence: store as `"licence": {"regulator", "number", "source"}` (source = the brand's footer or terms page, or the regulator's register). It is shown on the site; without a source leave it empty and the site does not mention a licence
+- operator: store as `"operator": {"name", "company_number", "source"}`. The operator name and licence number are shown in the content (QC checks they appear somewhere); without a source leave them empty
+- `same_as` (the brand's official social profile URLs) and `contact_email`, used in the Organization schema
 - welcome bonus, wagering, min deposit, max withdrawal, payment methods, game count, providers, support hours and email
 Also collect `brand_assets` for the designer, because every brand site copies the look of its original brand:
 - logo, brand colours (hex, including button gradients), font names, button shape

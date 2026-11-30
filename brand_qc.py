@@ -69,6 +69,13 @@ DEFAULT_CONFIG = {
     # Licence (Nov 2026): licence words, licence numbers and regulator names may appear, but only as the
     # verified licence fact from site.json (content_check compares them). Set False to forbid licences again.
     "licence_allowed": True,
+    # Operator (end Nov 2026): the operator company and its registration number may appear, as the verified
+    # site.json "operator" fact. Set False to forbid operator words again.
+    "operator_allowed": True,
+    # strings that must appear on at least one page (operator name, licence number); make_qc_config fills them
+    "must_show": [],
+    # play-path buttons allowed inside <main> (hero + content markers + closing CTA band); more looks spammy
+    "cta_max": 4,
     # Company registration numbers belong to the operator: still FAIL
     "company_number_patterns": [r"\bC\d{5}\b", r"\b(?:reg(?:istration)?\.?\s*(?:no|number|nr)\.?|company number)\s*:?\s*[A-Z]{0,3}\d{4,}"],
     # Licence numbers: REVIEW while licence_allowed (must match the verified fact), FAIL otherwise
@@ -214,6 +221,9 @@ GENERIC_HEADINGS = [r"^(overview|introduction|intro|conclusion|summary|final tho
                     r"conclusie|samenvatting|overzicht|inleiding|tot slot|fazit|zusammenfassung|überblick|einleitung|"
                     r"résumé|aperçu|en bref|sammanfattning|slutsats|översikt|podsumowanie|wnioski|resumo|conclusão|"
                     r"συμπέρασμα|σύνοψη)\W*$"]
+# "step by step" in headings (any language)
+STEP_HEADING_RE = (r"step[- ]by[- ]step|passo dopo passo|passo a passo|stap voor stap|stap-voor-stap|schritt f[uü]r schritt|"
+                   r"[ée]tape par [ée]tape|vaihe vaiheelta|steg f[oö]r steg|krok po kroku|paso a paso|βήμα βήμα|βήμα προς βήμα")
 # pros and cons sections are not wanted on brand sites (heading or bold label, any language)
 PROS_CONS_RE = (r"(?<!\w)(pros|cons|pros and cons|advantages and disadvantages|plussat|miinukset|hyvät ja huonot puolet|"
                 r"voordelen|nadelen|voor- en nadelen|pro e contro|vantaggi|svantaggi|vorteile|nachteile|vor- und nachteile|"
@@ -245,6 +255,8 @@ def forbidden_term_hits(text, cfg):
     low, out = text.lower(), {}
     for group, terms in cfg.get("forbidden_terms", {}).items():
         if group == "licence" and cfg.get("licence_allowed", True):
+            continue
+        if group == "operator" and cfg.get("operator_allowed", True):
             continue
         hits = []
         for t in terms:
@@ -457,7 +469,13 @@ def check_page(path_url, raw, soup, cfg, rep, site_files, page_type, internal_ho
     for pat in cfg.get("company_number_patterns", []):
         m = re.search(pat, scan, re.I)
         if m:
-            rep.add("Licence number", "FAIL", path_url, f"company registration number (operator detail): \"{m.group(0)}\"")
+            if cfg.get("operator_allowed", True):
+                if not any(m.group(0).lower() in x.lower() or x.lower() in m.group(0).lower()
+                           for x in cfg.get("must_show", []) + cfg.get("verified_values", [])):
+                    rep.add("Licence number", "REVIEW", path_url,
+                            f"company registration number shown, must match the verified operator fact: \"{m.group(0)}\"")
+            else:
+                rep.add("Licence number", "FAIL", path_url, f"company registration number (operator detail): \"{m.group(0)}\"")
             break
     regs = [r for r in cfg["regulator_names"] if re.search(r"(?<!\w)" + re.escape(r) + r"(?!\w)", scan.lower())]
     if regs and not cfg.get("licence_allowed", True):
@@ -518,11 +536,33 @@ def check_page(path_url, raw, soup, cfg, rep, site_files, page_type, internal_ho
                 rep.add("Content structure", "FAIL", path_url, f"pros/cons section not wanted: \"{t[:60]}\"")
             if any(re.search(g, t.strip(), re.I) for g in GENERIC_HEADINGS):
                 rep.add("Content structure", "FAIL", path_url, f"generic heading, not a search topic: \"{t[:60]}\"")
+            if re.search(STEP_HEADING_RE, t, re.I) or re.search(r"(?<!\w)glance", t, re.I):
+                rep.add("Content structure", "FAIL", path_url, f"\"step by step\" / \"glance\" in a heading: \"{t[:60]}\"")
         for lab in main_el.find_all(["strong", "b", "dt", "th"]):
             lt = lab.get_text(" ", strip=True)
             if len(lt) < 30 and re.fullmatch(r"\W*" + PROS_CONS_RE + r"\W*", lt, re.I):
                 rep.add("Content structure", "FAIL", path_url, f"pros/cons block (label \"{lt}\")")
                 break
+        # brand sites: no table of contents
+        if cfg.get("_site_type", "brand") == "brand":
+            toc_el = main_el.find(lambda el: any("toc" == c or c.startswith("toc") or c.endswith("-toc")
+                                                 for c in el.get("class", []) + [el.get("id") or ""]))
+            if toc_el or len(main_el.select("[data-jump]")) >= 3:
+                rep.add("Content structure", "FAIL", path_url, "table of contents on a brand site; remove it")
+        # CTAs: buttons only, and not too many
+        plays = [a for a in main_el.find_all("a", href=True)
+                 if (urlparse(a["href"]).path.rstrip("/") or "/") in cfg["play_paths"]]
+        # a text CTA is a play link written into prose (inside p / li / td), not a game or promo tile with an image
+        text_ctas = [a for a in plays if not is_button(a, cfg) and not a.find("img")
+                     and a.find_parent(["p", "li", "td"]) and not a.find_parent(class_=re.compile(r"game|promo|card|tile", re.I))]
+        plays = [a for a in plays if not a.find("img") and not a.find_parent(class_=re.compile(r"game|promo|card|tile", re.I))]
+        if text_ctas:
+            rep.add("CTA buttons", "FAIL", path_url,
+                    f"{len(text_ctas)} play link(s) inside the text, e.g. \"{text_ctas[0].get_text(' ', strip=True)[:40]}\"; "
+                    "use a CTA button block instead")
+        n_btn = len(plays) - len(text_ctas)
+        if n_btn > cfg.get("cta_max", 4):
+            rep.add("CTA buttons", "FAIL", path_url, f"{n_btn} play buttons in the page body (max {cfg.get('cta_max', 4)}); too many reads as spam")
         n_tab = len(main_el.find_all("table"))
         lim = TABLE_LIMIT.get(page_type, TABLE_LIMIT["default"])
         if n_tab > lim:
@@ -555,7 +595,16 @@ def check_page(path_url, raw, soup, cfg, rep, site_files, page_type, internal_ho
     # 13. Schema: present, but no Review / AggregateRating
     blocks = soup.find_all("script", type="application/ld+json")
     if not blocks:
-        rep.add("Schema", "REVIEW", path_url, "no JSON-LD schema")
+        rep.add("Schema", "FAIL", path_url, "no JSON-LD schema")
+    else:
+        types = set(re.findall(r'"@type"\s*:\s*"([A-Za-z]+)"', " ".join(b.string or b.get_text() or "" for b in blocks)))
+        need = ["Organization", "WebSite", "WebPage", "BreadcrumbList"]
+        faq_h = (soup.find("main") or soup).find(lambda el: el.name == "h2" and re.search(FAQ_HEAD_RE, el.get_text(" ", strip=True), re.I))
+        if faq_h:
+            need.append("FAQPage")
+        missing = [t for t in need if t not in types]
+        if missing:
+            rep.add("Schema", "FAIL", path_url, "schema missing: " + ", ".join(missing))
     for b in blocks:
         txt = b.string or b.get_text() or ""
         try:
@@ -702,6 +751,19 @@ def run(site_dir, cfg):
         if d and len(ups) > 1:
             rep.add("Duplicate meta description", "FAIL", ", ".join(ups), d[:80])
 
+    # operator name / licence number from site.json must appear on at least one page
+    if cfg.get("must_show"):
+        alltext = ""
+        for d_, _, fs in os.walk(site_dir):
+            for f in fs:
+                if f.endswith(".html"):
+                    alltext += " " + BeautifulSoup(open(os.path.join(d_, f), encoding="utf-8", errors="ignore").read(),
+                                                   "html.parser").get_text(" ")
+        low = re.sub(r"\s+", " ", alltext).lower()
+        for must in cfg["must_show"]:
+            if must.strip() and must.lower() not in low:
+                rep.add("Licence number", "FAIL", "site", f"verified fact not shown on any page: \"{must}\" (operator name / licence number)")
+
     # worker-ready (same rules as the cleanup skill): the link router answers /play, /go, /visit, /out
     if cfg.get("link_router", True):
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "pipeline", "scripts"))
@@ -818,7 +880,7 @@ def mirror_site(base_url, max_pages=200, extra_paths=None):
 # Output
 # --------------------------------------------------------------------------
 CHECK_GROUPS = [
-    ("Structure", ["Single H1", "Heading hierarchy", "Word count", "Content structure", "Interlinking", "Mandatory pages"]),
+    ("Structure", ["Single H1", "Heading hierarchy", "Word count", "Content structure", "CTA buttons", "Interlinking", "Mandatory pages"]),
     ("Meta & Indexing", ["Meta title", "Meta description", "Meta description 18+", "Canonical",
                           "OG / Twitter tags", "Hreflang", "Robots meta", "Duplicate meta title",
                           "Duplicate meta description", "Sitemap", "Robots.txt", "Worker meta override"]),

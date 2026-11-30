@@ -34,6 +34,8 @@ Scripts and the design starter are in the private repo `bimal456/brand-qc` (fold
    - Look of the original brand, unique per brand; never the same template with a new colour. No badge, pill or checkmark overload, no identical repeated card blocks, no letter-badge placeholder logos.
    - No accordion FAQ unless site.json allows it. No age-gate popup.
    - No `#` in any href: same-page jumps use `<button data-jump="id">` (handled by `assets/js/site.js`).
+   - CTA buttons: `[[cta]]` markers in the content render as `<div class="cta-inline-wrap"><a class="btn btn-main">` (override with `templates/blocks/cta_inline.html`, tokens `{{play}}` `{{label}}`). Play links in the text are not allowed; at most 4 play buttons inside `<main>` (header and footer buttons do not count). Labels come from theme.json `cta_labels` (`|` separated) or `cta_play`.
+   - No table of contents on brand sites (`site_type` brand, the default): the build drops the TOC aside; never add one by hand.
    - The intro text inside the hero stays plain prose (no lists, tables or cards inside it).
 4. Build a preview: `python3 pipeline/scripts/build.py <project> --draft` (without `--draft` the build stops while `[VERIFY]` placeholders remain).
 

@@ -121,5 +121,17 @@
       "checked": ""
     }
   ],
-  "link_router": true
+  "link_router": true,
+  "operator": {
+    "name": "White Hat Gaming Limited",
+    "company_number": "C73232",
+    "source": "https://www.munkkikasino.com/fi-fi/pelintarjoajat"
+  },
+  "licence": {
+    "regulator": "Malta Gaming Authority",
+    "number": "MGA/B2C/370/2017",
+    "source": ""
+  },
+  "same_as": [],
+  "contact_email": ""
 }

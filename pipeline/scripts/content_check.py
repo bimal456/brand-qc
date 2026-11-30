@@ -61,6 +61,12 @@ def norm_h(t):
     return re.sub(r"[^\w ]", "", re.sub(r"\s+", " ", t.lower())).strip()
 
 
+def site_json(path):
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
+    sp = os.path.join(root, "site.json")
+    return json.load(open(sp, encoding="utf-8")) if os.path.exists(sp) else {}
+
+
 def site_facts(path):
     """facts[] from <project>/site.json (content/<geo>/<page>.md)"""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(path))))
@@ -92,7 +98,8 @@ def section_texts(body):
 
 sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")))
 from brand_qc import (DEFAULT_CONFIG as QC, forbidden_term_hits, SEQ_WORDS, FLUFF_HEADINGS, STOP_FIRST,  # noqa: E402
-                      GENERIC_HEADINGS, PROS_CONS_RE, FAQ_HEAD_RE, FAQ_ANSWER_MAX, TABLE_LIMIT, H2_KEYWORD_SHARE)
+                      GENERIC_HEADINGS, PROS_CONS_RE, FAQ_HEAD_RE, FAQ_ANSWER_MAX, TABLE_LIMIT, H2_KEYWORD_SHARE,
+                      STEP_HEADING_RE)
 
 
 def load(path):
@@ -186,16 +193,20 @@ def main():
             if not any(m.group(0) in n or n in m.group(0) for n in nums):
                 nums.append(m.group(0))
     # licence: allowed, but only as the verified licence fact in site.json (has a source, not publish:false)
-    lic_facts = " ".join(f.get("claim", "") for f in site_facts(a.content)
-                         if f.get("source") and f.get("publish", True) is not False).lower()
+    site_j = site_json(a.content)
+    opj, licj = site_j.get("operator") or {}, site_j.get("licence") or {}
+    lic_facts = " ".join([f.get("claim", "") for f in site_facts(a.content)
+                          if f.get("source") and f.get("publish", True) is not False]
+                         + ([licj.get("regulator", ""), licj.get("number", "")] if licj.get("source") else [])
+                         + ([opj.get("name", ""), opj.get("company_number", "")] if opj.get("source") else [])).lower()
     unverified = [n for n in nums if n.lower() not in lic_facts]
     if unverified:
         F.append("licence number(s) not in a verified site.json fact (with source): " + ", ".join(unverified[:4])
                  + " (use the verified number word for word, or remove it)")
     for pat in QC["company_number_patterns"]:
         m = re.search(pat, scan, re.I)
-        if m:
-            F.append(f"company registration number (operator detail): '{m.group(0)}'")
+        if m and m.group(0).lower() not in lic_facts:
+            F.append(f"company registration number not in the verified site.json operator fact: '{m.group(0)}'")
             break
     regs = [r for r in QC["regulator_names"] if re.search(r"(?<!\w)" + re.escape(r) + r"(?!\w)", scan.lower())]
     bad_regs = [r for r in regs if not re.search(r"(?<!\w)" + re.escape(r) + r"(?!\w)", lic_facts)]
@@ -286,8 +297,24 @@ def main():
             F.append(f"generic heading, not a search topic: '{txt[:60]}' (use a heading people search for)")
         if re.search(PROS_CONS_RE, txt, re.I):
             F.append(f"pros/cons section not wanted: '{txt[:60]}'")
+        if re.search(STEP_HEADING_RE, txt, re.I):
+            F.append(f"'step by step' in a heading: '{txt[:60]}' (name the task instead, e.g. 'How to sign up at X')")
     if re.search(r"^\s*(?:\*\*|__)?\s*" + PROS_CONS_RE + r"\s*:?\s*(?:\*\*|__)?\s*:?\s*$", body_np, re.I | re.M):
         F.append("pros/cons block (a 'Pros' / 'Cons' label line); write the trade-off into normal sections instead")
+
+    # 6b2 H3s: every page has them, and the outline's H3s are all written
+    n_h2 = len([1 for h, t in heads if len(h) == 2 and not re.search(FAQ_HEAD_RE, t, re.I)])
+    n_h3 = len([1 for h, t in heads if len(h) == 3])
+    if n_h3 == 0:
+        F.append("no H3 on the page; split the H2 sections into H3 sub-topics (from the outline)")
+    elif n_h3 < n_h2 / 2:
+        R.append(f"only {n_h3} H3 for {n_h2} H2 sections")
+    if a.outline and os.path.exists(a.outline):
+        o_h3 = [norm_h(x) for x in re.findall(r"H3:\s*(.+?)(?:\s+-\s|\*|$)", open(a.outline, encoding="utf-8").read(), flags=re.M)]
+        c_h3 = [norm_h(t) for h, t in heads if len(h) == 3]
+        miss = [x for x in o_h3 if not any(difflib.SequenceMatcher(None, x, c).ratio() >= 0.75 for c in c_h3)]
+        if miss:
+            F.append(f"{len(miss)} outline H3(s) missing on the page: " + "; ".join(f"'{x[:40]}'" for x in miss[:4]))
 
     # 6c tables: lists first, tables only for real numeric comparisons
     n_tab = len(re.findall(r"(?:^\s*\|.*\n?)+", body_np, flags=re.M))
@@ -350,11 +377,17 @@ def main():
             F.append(f"external link not allowed: {host}")
     if not internal and meta.get("type") != "mandatory":
         R.append("no internal links")
-    if not play and meta.get("type") != "mandatory":
-        R.append("no CTA link to the play path")
-    anchors = Counter(t.lower() for t, u in links if u in play)
-    if anchors and anchors.most_common(1)[0][1] > 2:
-        R.append(f"CTA anchor repeated: '{anchors.most_common(1)[0][0]}' x{anchors.most_common(1)[0][1]}")
+    # CTAs are buttons, never text links: the writer places [[cta]] or [[cta: label]] markers, build.py renders buttons
+    if play:
+        F.append(f"{len(play)} play-path link(s) inside the text ('{[t for t, u in links if u in play][0][:40]}'); "
+                 "replace each with a [[cta]] marker on its own line")
+    markers = re.findall(r"^\s*\[\[cta(?::[^\]]*)?\]\]\s*$", body_np, flags=re.M | re.I)
+    m_max = 3 if meta.get("type") == "home" else (0 if meta.get("type") == "mandatory" else 2)
+    if len(markers) > m_max:
+        F.append(f"{len(markers)} [[cta]] markers (max {m_max} on a {meta.get('type', 'default')} page); more reads as spam")
+    intro_part = re.split(r"^##\s", body_np, maxsplit=1, flags=re.M)[0]
+    if re.search(r"\[\[cta", intro_part, re.I):
+        F.append("[[cta]] marker in the intro; the hero already carries the first button")
 
     # 10 intro must be plain text
     intro = re.split(r"^##\s", body_np, maxsplit=1, flags=re.M)[0]

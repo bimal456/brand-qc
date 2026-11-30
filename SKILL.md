@@ -31,7 +31,8 @@ One site per report. Write the reply in the user's language (Hinglish if they wr
 
 Before reporting, sanity-check findings the script cannot judge:
 - Links counted as "CTA not to play" that are really in-page table-of-contents links.
-- Operator words, company registration numbers and "glance" are FAIL on every page (Forbidden terms, Licence number). A licence is allowed: the script marks a licence number REVIEW, and the check is that it matches the verified licence fact (with source) in site.json word for word; an unverified or invented licence is a FAIL. (Set `licence_allowed: false` in the config to forbid licences again.)
+- Operator name and licence number are allowed now, but only as the verified site.json facts: `must_show` FAILs a site that never shows them, a company or licence number that does not match the verified facts is REVIEW, and with `operator_allowed: false` operator words are FAIL again. "Glance" and "step by step" in headings are FAIL on every page.
+- **CTA buttons:** play links written inside the text (p, li, td) are FAIL; game and promo tiles are not text links. More than `cta_max` (4) play buttons inside `<main>` is FAIL. **Table of contents** on a brand site (class/id `toc`, or 3+ `data-jump` buttons) is FAIL. **Schema:** no JSON-LD, or missing Organization / WebSite / WebPage / BreadcrumbList (FAQPage when a FAQ exists) is FAIL; Review schema is FAIL.
 - **Worker ready** (cleanup rules, github.com/bimal456/cleanup): the site must not answer /play, /go, /visit or /out itself (no play.html, no such lines in `_redirects`), carry no worker files (`_worker.js`, `functions/`, `wrangler.*`), and no CTA may carry an affiliate URL; they point at /play. The login page must say Login (or the geo's login word), never "Access Account".
 - Second-person counts in languages where the verb form carries "you" (Finnish voit/saat, etc.): treat as real.
 

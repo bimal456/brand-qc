@@ -36,6 +36,17 @@ def main():
         "allowed_external_domains": allowed + crit.get("extra_allowed_domains", []),
         "forbidden_names": ["KAP Digital", "KAP "] + site.get("avoid_names", []),
     }
+    # operator and licence (structured, verified): must be shown somewhere on the site
+    op, lic = site.get("operator") or {}, site.get("licence") or {}
+    must = []
+    if op.get("name") and op.get("source"):
+        must.append(op["name"])
+    if lic.get("number") and lic.get("source"):
+        must.append(lic["number"])
+    cfg["must_show"] = must
+    cfg["verified_values"] = [v for v in ([op.get("name", ""), op.get("company_number", "")] if op.get("source") else [])
+                              + ([lic.get("regulator", ""), lic.get("number", "")] if lic.get("source") else []) if v]
+    cfg["operator_allowed"] = site.get("operator_allowed", True)
     cfg["link_router"] = site.get("link_router", True)
     cfg["licence_allowed"] = site.get("licence_allowed", True)
     cfg["domain"] = site.get("domain", "")

@@ -59,7 +59,8 @@ def faq_items(md_text):
         if not m or not FAQ_RE.search(re.sub("<.*?>", "", m.group(1))):
             continue
         items = []
-        for qa in re.split(r"(?=<h3>)", s[m.end():]):
+        body = re.sub(r"<p>\s*<strong>(.*?)</strong>\s*</p>", r"<h3>\1</h3>", s[m.end():], flags=re.S)  # bold questions
+        for qa in re.split(r"(?=<h3>)", body):
             q = re.match(r"<h3>(.*?)</h3>", qa, re.S)
             if not q:
                 continue
@@ -69,6 +70,23 @@ def faq_items(md_text):
                 items.append((re.sub("<.*?>", "", q.group(1)).strip(), a[:1000]))
         return items
     return []
+
+
+def howto_items(md_text):
+    """[(heading, [step texts])] for every H2/H3 section that contains a numbered list"""
+    h = markdown.markdown(md_text, extensions=["tables"])
+    out = []
+    for sec in re.split(r"(?=<h[23]>)", h):
+        m = re.match(r"<h([23])>(.*?)</h\1>", sec, re.S)
+        ol = re.search(r"<ol>(.*?)</ol>", sec, re.S)
+        if not m or not ol or FAQ_RE.search(m.group(2)):
+            continue
+        steps = [re.sub(r"\s+", " ", re.sub(r"<.*?>|\[VERIFY:[^\]]*\]", "", li)).strip()
+                 for li in re.findall(r"<li>(.*?)</li>", ol.group(1), re.S)]
+        steps = [x for x in steps if x]
+        if len(steps) >= 2:
+            out.append((re.sub("<.*?>", "", m.group(2)).strip(), steps))
+    return out
 
 
 def main():
@@ -131,19 +149,32 @@ def main():
             tags.append(f'<link rel="alternate" hreflang="x-default" href="{xdef}">')
             org = {"@type": "Organization", "@id": base + "/#org", "name": site["brand"], "url": base + "/"}
             if logo:
-                org["logo"] = base + logo
+                org["logo"] = {"@type": "ImageObject", "url": base + logo}
+            if site.get("same_as"):
+                org["sameAs"] = site["same_as"]
+            if site.get("contact_email"):
+                org["contactPoint"] = {"@type": "ContactPoint", "contactType": "customer support",
+                                       "email": site["contact_email"], "availableLanguage": [g["hreflang"]]}
+            opj = site.get("operator") or {}
+            if opj.get("name") and opj.get("source"):
+                org["parentOrganization"] = {"@type": "Organization", "name": opj["name"]}
             graph = [
                 org,
                 {"@type": "WebSite", "@id": base + "/#website", "url": base + "/", "name": site["brand"],
                  "inLanguage": g["hreflang"], "publisher": {"@id": base + "/#org"}},
                 {"@type": "WebPage", "@id": url + "#webpage", "url": url, "name": meta.get("title", ""),
                  "description": meta.get("description", ""), "inLanguage": g["hreflang"],
-                 "isPartOf": {"@id": base + "/#website"}},
+                 "isPartOf": {"@id": base + "/#website"}, "about": {"@id": base + "/#org"},
+                 "breadcrumb": {"@id": url + "#breadcrumb"}, "publisher": {"@id": base + "/#org"}},
             ]
             crumbs = [{"@type": "ListItem", "position": 1, "name": site["brand"], "item": home}]
             if slug not in ("", "/"):
                 crumbs.append({"@type": "ListItem", "position": 2, "name": meta.get("nav_label") or meta.get("h1", ""), "item": url})
-            graph.append({"@type": "BreadcrumbList", "itemListElement": crumbs})
+            graph.append({"@type": "BreadcrumbList", "@id": url + "#breadcrumb", "itemListElement": crumbs})
+            for hn, (ht, steps) in enumerate(howto_items(md)[:3]):
+                graph.append({"@type": "HowTo", "@id": f"{url}#howto-{hn + 1}", "name": ht, "inLanguage": g["hreflang"],
+                              "step": [{"@type": "HowToStep", "position": i + 1, "text": st[:300]}
+                                       for i, st in enumerate(steps)]})
             faqs = faq_items(md)
             if faqs:
                 graph.append({"@type": "FAQPage", "mainEntity": [
