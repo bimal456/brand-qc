@@ -1,6 +1,6 @@
 {
   "brand": "Brand Casino",
-  "toc": true,
+  "toc": false,
   "tokens": {"logo": "<span class=\"logo-text\">Brand</span>"},
   "labels": {
     "fi": {"home": "Etusivu", "login": "Kirjaudu", "register": "Rekisteröidy", "cta_play": "Pelaa nyt", "card_cta": "Katso tästä",
