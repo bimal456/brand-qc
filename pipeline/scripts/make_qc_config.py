@@ -4,7 +4,8 @@
 Usage: python3 make_qc_config.py <project>/site.json
 Writes <project>/qc/config.json and prints it.
 """
-import json, os, sys
+import json
+import sys, os, sys
 
 # Starting list of responsible-gambling domains per geo. Verify before relying on it.
 RG = {
@@ -44,6 +45,11 @@ def main():
     if lic.get("number") and lic.get("source"):
         must.append(lic["number"])
     cfg["must_show"] = must
+    missing = [k for k, ok in (("operator name", op.get("name") and op.get("source")),
+                               ("licence number", lic.get("number") and lic.get("source"))) if not ok]
+    if missing:
+        print("WARNING: " + " and ".join(missing) + " not found/verified in site.json; "
+              "search the brand footer, terms and the regulator register, else ask the user", file=sys.stderr)
     cfg["verified_values"] = [v for v in ([op.get("name", ""), op.get("company_number", "")] if op.get("source") else [])
                               + ([lic.get("regulator", ""), lic.get("number", "")] if lic.get("source") else []) if v]
     cfg["operator_allowed"] = site.get("operator_allowed", True)

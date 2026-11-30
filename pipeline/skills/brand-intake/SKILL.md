@@ -20,8 +20,12 @@ Required: **brand**, **geo(s)**, **domain**. Ask in one question round only for 
 
 ## 2. Verify brand facts
 Open the brand's real site in the user's browser (Chrome). Read the footer, bonus terms and cashier pages. Record each fact with its source URL and today's date:
-- licence: store as `"licence": {"regulator", "number", "source"}` (source = the brand's footer or terms page, or the regulator's register). It is shown on the site; without a source leave it empty and the site does not mention a licence
-- operator: store as `"operator": {"name", "company_number", "source"}`. The operator name and licence number are shown in the content (QC checks they appear somewhere); without a source leave them empty
+- **Operator and licence: find them yourself first.** Search in this order and stop when both are found:
+  1. the brand site's footer (the licence line usually names the operator company, its registration number and the licence number), then its terms and conditions, about and responsible-gambling pages (also the English version of the site if the geo version hides it);
+  2. the regulator's public register for the licence the footer names (MGA, UKGC, Curacao CGA / GCB, Anjouan, Kahnawake, Estonian EMTA, Spelinspektionen, KSA, ADM, Gemeinsame Glücksspielbehörde, ANJ), searched by brand or company name, to confirm the number and the company;
+  3. a web search for "<brand> casino licence" / "<brand> operator" and the licence seal link on the brand site, only to point to the primary source; never use an affiliate or review site as the source.
+  Store `"operator": {"name", "company_number", "source"}` and `"licence": {"regulator", "number", "source"}` with the URL where each was read. When the footer and the register disagree, the register wins and the difference is noted.
+- **Only if not found, ask the user.** When either one (or the operator name, licence number or regulator inside it) is still missing after these sources, leave that field empty and ask the user for it in the Step 5 summary under its own heading "Operator / licence not found", saying where you looked. Never guess or copy a value from another brand of the same group. A value the user gives goes in with `"source": "user"`. Until it arrives, the content does not mention it and QC lists it as missing.
 - `same_as` (the brand's official social profile URLs) and `contact_email`, used in the Organization schema
 - welcome bonus, wagering, min deposit, max withdrawal, payment methods, game count, providers, support hours and email
 Also collect `brand_assets` for the designer, because every brand site copies the look of its original brand:
@@ -39,4 +43,4 @@ Start from the site type's default pages (brand: home + bonus + login + mandator
 3. Self-check before handing off: every geo has location_name and language_code, every non-mandatory page has a keyword per geo, every fact has a source or is marked unverified.
 
 ## 5. Hand off
-Show the user a short summary: pages and keywords per geo, verified facts, unverified facts, and the criteria that differ from defaults. Step 2 starts after the user confirms; then set `"intake_confirmed": "<date>"` in `site.json`.
+Show the user a short summary: operator name and licence number with their sources (or the "Operator / licence not found" question), pages and keywords per geo, verified facts, unverified facts, and the criteria that differ from defaults. Step 2 starts after the user confirms; then set `"intake_confirmed": "<date>"` in `site.json`.
