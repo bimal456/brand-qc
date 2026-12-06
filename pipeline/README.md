@@ -12,6 +12,8 @@ Agents never rely on each other's memory: every step reads files from the projec
 | 4 Design | `site-designer` (`make_images.py`, `build.py`, `design_check.py`) | `site.json`, `content/` | `design/` (theme, templates, css, img), `build/` via `build.py` | layout, visuals |
 | 5 SEO | `seo-optimizer` (`seo_build.py`, `seo_check.py`) | `site.json`, `content/` | `seo/head/`, `seo/files/`, `seo/requests.md` | head tags, schema, hreflang, sitemap, robots, redirects, headers |
 | 6 QC | `brand-qc` (`qc_route.py`) | `build/`, `qc/config.json` | `qc/qc-*.md`, `qc/route.md`, `qc/requests/<owner>.md` | nothing (reports and routes only) |
+| 7 Deploy | `site-deployer` (gConsole MCP), only after the user says yes and names the Cloudflare account | final `build/` ZIP | live Worker on the domain + link router, `deploy/status.json` | worker, domain, www, router |
+| 8 Live QC | orchestrator (`brand_qc.py https://<domain>`) | live site | `qc/live/` | final QC on the live site |
 
 ## Ownership rule
 Only the owner of a thing changes it. When SEO or QC needs a wording change, it writes a request to `seo/requests.md` (or the QC report) and the content agent makes it:

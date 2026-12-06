@@ -1,6 +1,6 @@
 ---
 name: brand-site-pipeline
-description: Orchestrate a full casino brand-site build from brand, geo and domain: run the six pipeline steps as separate agents in order, enforce the gates, route QC fixes to owners, and deliver.
+description: Orchestrate a full casino brand-site build from brand, geo and domain: run the pipeline steps as separate agents in order, enforce the gates, route QC fixes to owners, deliver, then on the user's yes deploy to a Cloudflare Worker and QC the live site.
 ---
 
 # Brand site pipeline (orchestrator)
@@ -15,7 +15,7 @@ You are the coordinator. You do not write content, design pages or edit SEO file
 
 ## 1. How to start a step agent
 Use the Agent tool, one agent per job. The prompt names:
-- the skill (`brand-intake`, `serp-architect`, `content-writer`, `humanize-pass`, `site-designer`, `seo-optimizer`): "read `/tmp/brand-qc/pipeline/skills/<skill>/SKILL.md` and follow it". The repo copy is always the current one, so it wins over an installed skill of the same name;
+- the skill (`brand-intake`, `serp-architect`, `content-writer`, `humanize-pass`, `site-designer`, `seo-optimizer`, `site-deployer`): "read `/tmp/brand-qc/pipeline/skills/<skill>/SKILL.md` and follow it". The repo copy is always the current one, so it wins over an installed skill of the same name;
 - the project folder and repo path, and "run every script from the repo root (`cd /tmp/brand-qc`) with the project's absolute path";
 - the exact scope (which pages and geos, or which requests file);
 - "Do not change files you do not own. End with the self-check output and a list of anything you could not do."
@@ -70,6 +70,19 @@ Whenever you stop (at a gate, waiting for the user, or at the end), zip the proj
 ## 6. Deliver
 1. Before zipping, check the final build (not `--draft`) passed: favicon, `sitemap.xml`, `robots.txt` and hreflang are in `build/`, and the build printed "Worker-ready" without problems. With `link_router` (default) the build already does everything the cleanup skill does (no /play, /go, /visit, /out pages or `_redirects` lines, no worker files, CTA affiliate links pointed at /play), so the ZIP goes straight to the gConsole worker upload; no separate cleanup run. `build/` as a ZIP ready for Cloudflare (uses `_redirects`, `_headers`) or cPanel (`.htaccess`), plus one self-contained HTML preview of the home page.
 2. Final report in the user's language: pages per geo with word counts, Brand QC verdict, refused requests and why, everything the user still has to supply (affiliate link, facts, og image, logo files).
+
+## 7. Deploy (ask first, separate agent)
+1. When the final ZIP is ready and QC passed (Step 6 "Ready to deliver", no `[VERIFY]` left), ask the user: "<domain> ki site complete hai. Kya ise Cloudflare Worker se deploy karke live kar doon?" (in the user's language). Never deploy without a yes. No answer or no = stop here; the delivered ZIP is the result.
+2. On yes, call `ListCloudflareAccounts` (gConsole MCP) and ask the user which Cloudflare account to deploy on, listing the account names. Use only the account the user names; never choose one yourself, even if `DomainInfo` suggests one (you may mention which account the domain is on).
+3. Start one agent with the `site-deployer` skill ("read `/tmp/brand-qc/pipeline/skills/site-deployer/SKILL.md` and follow it"), model `sonnet`, passing: project folder, ZIP path, domain, account name and `account_id`. You do not deploy yourself.
+4. If the agent returns "worker exists, needs confirmation", ask the user whether to overwrite that worker, then start the agent again with the confirmation. If it returns "upload blocked", send the user the ZIP and ask them to upload it on the gConsole workers page, then continue with Step 8 once they say it is live. Any other stop: show the user the agent's reason.
+5. If a step agent has no gConsole MCP tools, run the site-deployer steps yourself in this chat, with the same rules.
+
+## 8. Final QC on the live site
+1. Run Brand QC on the live URL: `python3 /tmp/brand-qc/brand_qc.py https://<domain> --config <project>/qc/config.json --out <project>/qc/live`. If the workspace cannot reach the domain, use `browser_qc.js` in the user's browser as the brand-qc skill says.
+2. Also check what only the live site shows: http to https and www redirects, `/play` redirect through the router, no 404 on the sitemap URLs, hreflang and canonical pointing at the live domain.
+3. Live-only problems (redirects, router, domain, certificate) go back to the `site-deployer` agent; site problems go through `qc_route.py` to their owners as in Step 6, then rebuild, redeploy (update the same worker, no new question about the account) and run this step again. Max two rounds, then the user decides.
+4. Final report: live URL, account and worker name, live QC verdict, open items (affiliate link in the router, Search Console submission).
 
 ## Rules that apply to every agent
 Brand speaks as "we / our / <brand>", the reader is never addressed as "you" unless `site.json` allows it, no em dashes, no other operators or brands named, external links only to the geo's responsible-gambling resources, every CTA and external link nofollow, every Register link and every Login *button* (header buttons, CTA buttons) goes to `/play`, while plain Login text links in the side menu or footer may open the site's own login page, no agency name anywhere on the site, no 18+ popup (18+ badge in the footer only), the brand's own operator name and licence number are shown in the content but only as the verified site.json facts (`operator`, `licence`, each with a source), word for word, never invented; H3s on every page from the approved outline (taken from competitor H3s), no "step by step" or "glance" / "at a glance" in headings, no internal links in the intro, the play path is never a text link inside the content (CTAs are `[[cta]]` button markers: home max 3, other pages 2, mandatory 0, max 4 play buttons in main), no table of contents on brand sites, schema on every page (Organization, WebSite, WebPage, BreadcrumbList, FAQPage, HowTo; never Review), the login page says Login (or the geo's login word) and never "Access Account", hreflang on every page, favicon and sitemap present, lists and steps instead of walls of paragraphs, tables only for numbers (max 2 per page, home 3), no pros and cons sections, SEO subheadings with the keyword (no generic "Overview" or "Conclusion"), FAQ answers of 30-50 words, only headings from the approved outline (no slogan headings), no "independent", clean URLs without `.html` or a trailing slash.

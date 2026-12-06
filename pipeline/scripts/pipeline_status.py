@@ -86,7 +86,12 @@ def main():
     order = {s: i for i, s in enumerate(STEPS)}
     lowest = min((order[r["next"]] for r in rows if r["next"]), default=None)
     if lowest is None:
-        print("Next: deliver.")
+        dep = os.path.join(proj, "deploy", "status.json")
+        if os.path.exists(dep):
+            d = json.load(open(dep))
+            print(f"Deployed: {d.get('domain')} on {d.get('account')} ({d.get('worker')}), live={d.get('live')}. Next: live QC (Step 8).")
+        else:
+            print("Next: deliver, then ask the user whether to deploy (Step 7).")
     else:
         step = STEPS[lowest]
         pages = [f"{r['geo']}{r['page']}" for r in rows if r["next"] == step]
