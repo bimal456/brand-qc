@@ -33,7 +33,7 @@ Each page is written by its own sub-agent with only: site.json, that page's outl
 - **Intro:** follows the outline's intro brief. Plain text, no boxes, lists, links or CTA in the opening.
 - **Style:** answer the section's question in the first one or two sentences, then detail. Vary sentence length. Concrete numbers and examples over adjectives. Use lists wherever the content is a process, a set of criteria or options; tables only for numbers (see the limit above); never a list for one or two items. No filler sections, no "In conclusion".
 - **Links:** internal links to other site pages where natural, never in the intro or the first section. The play path (/play, /go, /visit, /out) is never a link inside the text: no `[anchor](/play)` anywhere (content_check FAIL).
-- **CTA buttons:** a CTA is its own line `[[cta]]` or `[[cta: soft label]]` between sections; the build turns it into a real button (nofollow sponsored, to /play). Max 3 on the home page, 2 on other pages, none on mandatory pages, never in the intro. Vary the labels, keep them soft ("Check the current offer", not "PLAY NOW").
+- **CTA buttons:** a CTA is its own line `[[cta]]` or `[[cta: soft label]]` between sections; the build turns it into a real button (nofollow sponsored, to /play). Exactly 3 on every main page (home included), none on mandatory pages, never in the intro. Vary the labels, keep them soft ("Check the current offer", not "PLAY NOW").
 - **FAQ:** flat questions and answers unless site.json allows an accordion. Each answer 30-50 words, never over 60: the answer in the first sentence, then one line of detail. No lists or tables inside FAQ answers.
 
 ## 3. Self-check (before handing off)

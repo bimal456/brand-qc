@@ -382,9 +382,11 @@ def main():
         F.append(f"{len(play)} play-path link(s) inside the text ('{[t for t, u in links if u in play][0][:40]}'); "
                  "replace each with a [[cta]] marker on its own line")
     markers = re.findall(r"^\s*\[\[cta(?::[^\]]*)?\]\]\s*$", body_np, flags=re.M | re.I)
-    m_max = 3 if meta.get("type") == "home" else (0 if meta.get("type") == "mandatory" else 2)
+    m_max = 0 if meta.get("type") == "mandatory" else 3   # main pages: 3 CTA buttons, mandatory pages: none
     if len(markers) > m_max:
         F.append(f"{len(markers)} [[cta]] markers (max {m_max} on a {meta.get('type', 'default')} page); more reads as spam")
+    elif m_max and len(markers) < m_max:
+        R.append(f"{len(markers)} [[cta]] markers; main pages carry {m_max} CTA buttons, spread between sections")
     intro_part = re.split(r"^##\s", body_np, maxsplit=1, flags=re.M)[0]
     if re.search(r"\[\[cta", intro_part, re.I):
         F.append("[[cta]] marker in the intro; the hero already carries the first button")
