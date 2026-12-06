@@ -9,7 +9,7 @@ Goal: one `site.json` that every later step trusts. Nothing in it may be invente
 Pipeline overview and folder layout: `pipeline/README.md` in repo `bimal456/brand-qc`.
 
 ## 0. Get the files
-Scripts and templates are in the private repo `bimal456/brand-qc` (folder `pipeline/`). In a cloud session attach it with add_repo (owner `bimal456`, repo `brand-qc`) and clone it; paths below are relative to the repo root.
+Scripts and templates are in the public repo `bimal456/brand-qc` (folder `pipeline/`). Get it with `git clone https://github.com/bimal456/brand-qc /tmp/brand-qc` (public repo, no login needed; if it is already there, `git -C /tmp/brand-qc pull`); paths below are relative to the repo root.
 
 ## 1. Ask the user (one round)
 Required: **brand**, **geo(s)**, **domain**. Ask in one question round only for what is missing:
@@ -26,7 +26,8 @@ Open the brand's real site in the user's browser (Chrome). Read the footer, bonu
   3. a web search for "<brand> casino licence" / "<brand> operator" and the licence seal link on the brand site, only to point to the primary source; never use an affiliate or review site as the source.
   Store `"operator": {"name", "company_number", "source"}` and `"licence": {"regulator", "number", "source"}` with the URL where each was read. When the footer and the register disagree, the register wins and the difference is noted.
 - **Only if not found, ask the user.** When either one (or the operator name, licence number or regulator inside it) is still missing after these sources, leave that field empty and ask the user for it in the Step 5 summary under its own heading "Operator / licence not found", saying where you looked. Never guess or copy a value from another brand of the same group. A value the user gives goes in with `"source": "user"`. Until it arrives, the content does not mention it and QC lists it as missing.
-- `same_as` (the brand's official social profile URLs) and `contact_email`, used in the Organization schema
+- `same_as` (the brand's official social profile URLs); `contact_email` is always `support@<site domain>` (the only email on the site)
+- `min_age`: the legal gambling age for the geo (18 in most markets, 21 where the law says 21); content shows it as an age line
 - welcome bonus, wagering, min deposit, max withdrawal, payment methods, game count, providers, support hours and email
 Also collect `brand_assets` for the designer, because every brand site copies the look of its original brand:
 - logo, brand colours (hex, including button gradients), font names, button shape

@@ -8,14 +8,14 @@ description: Step 5 of the brand-site pipeline. Generate the technical SEO layer
 Goal: every page is technically complete and on-page optimised, without touching wording or design. You own the `seo/` folder. Content changes go to the content writer as requests; layout changes go to the designer.
 
 ## 0. Get the files
-Scripts are in the private repo `bimal456/brand-qc` (folder `pipeline/`). Attach it with add_repo (owner `bimal456`, repo `brand-qc`) and clone it.
+Scripts are in the public repo `bimal456/brand-qc` (folder `pipeline/`). Get it with `git clone https://github.com/bimal456/brand-qc /tmp/brand-qc` (public repo, no login needed; if it is already there, `git -C /tmp/brand-qc pull`).
 
 ## 1. Technical layer
 1. Check `site.json`: `affiliate_link` is a real URL, `indexing` is set (`index` or `noindex`), `www` is set, every geo has `hreflang`, every page has its `slug` (or `slugs` per geo). Ask the user for anything missing; never invent an affiliate link.
 2. Run `python3 pipeline/scripts/seo_build.py <project>`. It writes:
    - `seo/head/<geo>/<page>.html`: robots meta, og and twitter tags, hreflang (self, other geos, x-default), JSON-LD (Organization, WebSite, WebPage, BreadcrumbList, FAQPage when the page has an FAQ section). Never Review or AggregateRating schema.
    - `seo/files/`: robots.txt, sitemap.xml with alternates, `_redirects` and `_headers` (Cloudflare), `.htaccess` (cPanel: https, canonical host, clean URLs, play redirect).
-3. If the designer has not made `design/assets/img/og.jpg` (1200x630), ask the designer for it.
+3. If the designer has not made `design/assets/img/og.jpg` (1200x630), ask the designer for it: every page needs an og image. Meta title 55-60 characters and description 150-160 with a soft CTA and "18+" (the geo's `min_age`), both starting with the focus keyword.
 
 ## 2. On-page checks and requests
 1. Run `python3 pipeline/scripts/seo_check.py <project>`. It writes `seo/requests.md`: one row per change (page, section, change, reason), for meta length, keyword in title, description, H1, intro and H2s, keyword density (inflected forms count), internal links, orphan pages and duplicates.

@@ -396,6 +396,81 @@ def main():
     if re.search(r"^\s*([-*|>]|\d+\.)\s", intro, flags=re.M):
         R.append("intro contains a list/table/quote (keep the opening plain)")
 
+    # 11 brand-site checklist (Dec 2026)
+    ptype = meta.get("type", "other")
+    h1 = meta.get("h1", "")
+    slug, geo11 = meta.get("slug", ""), meta.get("geo", "")
+    kw11 = (meta.get("keyword") or page_keyword(a.content, meta) or "").strip()
+    def nrm(x):
+        return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", x.lower())).strip()
+    if kw11 and ptype != "mandatory":
+        for label, txt in (("title", t), ("description", d), ("h1", h1)):
+            if txt and not nrm(txt).startswith(nrm(kw11)):
+                F.append(f"{label} does not start with the focus keyword '{kw11}': '{txt[:50]}'")
+    for label, txt in (("title", t), ("h1", h1)):
+        ws = [w for w in re.findall(r"\w+", txt.lower()) if len(w) > 2]
+        rep = sorted({w for w in ws if ws.count(w) > 1})
+        if rep:
+            F.append(f"word repeated in the {label}: {', '.join(rep)}")
+        if "|" in txt:
+            F.append(f"'|' in the {label}")
+        lw = [w for w in QC.get("listicle_words", ["best", "top 10", "top ", "ranking", "migliori", "beste ", "parhaat",
+                                                   "meilleurs", "najlepsze", "bästa", "beste", "paras", "parhaa", "mejores", "melhores", "bedste", "beste "]) if w in txt.lower() + " "]
+        if lw:
+            F.append(f"listicle word in the {label}: {', '.join(lw)}")
+    if "|" in d:
+        F.append("'|' in the description")
+    num_h2 = [txt for h, txt in heads if len(h) == 2 and re.match(r"\s*\d+[.)]?\s", txt)]
+    if num_h2:
+        F.append(f"numbered H2 (no numbers in front of H2s): '{num_h2[0][:40]}'")
+    # FAQ: exactly 5 on main pages (home included), none on mandatory pages
+    faq_part = next((x for x in re.split(r"^##\s", body_np, flags=re.M) if re.search(FAQ_HEAD_RE, x.split("\n", 1)[0], re.I)), None)
+    n_q = len(re.findall(r"^(?:###\s+.+|\*\*.+\?\*\*)\s*$", faq_part or "", flags=re.M))
+    if ptype == "mandatory" and faq_part is not None:
+        F.append("FAQ on a mandatory page (none wanted)")
+    elif ptype != "mandatory" and n_q != 5:
+        F.append(f"{n_q} FAQ questions (exactly 5 on main pages)")
+    # no dates in content (years inside licence numbers like MGA/B2C/370/2017 are fine)
+    dates = re.findall(r"(?<![/\w])(?:19|20)\d\d(?![/\w])|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b", body_np + " " + t + " " + h1)
+    if dates:
+        R.append(f"dates in content (no dates wanted): {', '.join(sorted(set(dates))[:5])}")
+    # only email: support@<site domain>
+    dom = re.sub(r"^www\.", "", site.get("domain", ""))
+    bad_mail = sorted({m.rstrip(".") for m in re.findall(r"[\w.+-]+@[\w-]+\.[\w.-]+", body_np + t + d) if dom and m.rstrip(".").lower() != f"support@{dom}".lower()})
+    if bad_mail:
+        F.append(f"email other than support@{dom}: {', '.join(bad_mail[:3])}")
+    # internal links: none in the first paragraph, max 2 per paragraph, every other page linked
+    paras_md = [x for x in re.split(r"\n\s*\n", body_np) if x.strip() and not x.lstrip().startswith("#")]
+    if paras_md and re.search(r"\[[^\]]+\]\(/", paras_md[0]):
+        F.append("internal link in the first paragraph")
+    crowded = [x for x in paras_md if not x.lstrip().startswith(("|", "-", "*", "1.")) and len(re.findall(r"\[[^\]]+\]\(/", x)) > 2]
+    if crowded:
+        F.append(f"{len(crowded)} paragraph(s) with more than 2 internal links")
+    own = "/" + slug.strip("/") if slug.strip("/") else "/"
+    def pslug(pg):
+        v = str((pg.get("slugs") or {}).get(geo11, pg.get("slug", ""))).strip("/")
+        return "/" + v if v else "/"
+    others = {pslug(pg) for pg in site.get("pages", []) if isinstance(pg, dict)} - {own}
+    linked = {"/" + u.split("#")[0].strip("/").split("/")[-1] if u.strip("/") else "/" for u in internal}
+    not_linked = sorted(o for o in others if o not in linked and not any(l.endswith(o) for l in linked))
+    if not_linked:
+        (R if ptype == "mandatory" else F).append(f"no in-content link to {len(not_linked)} other page(s): {', '.join(not_linked[:6])}")
+    # age line per country on home, login, payment and responsible-gambling / privacy pages
+    age = str(site.get("min_age", 18))
+    needs_age = ptype == "home" or any(w in slug.lower() for w in QC["login_slug_words"]) or \
+        re.search(r"pay|maksu|zahl|pagament|paiement|platn|betal|vastuul|respons|verantwo|responsab|privacy|tietosuoja|datenschutz|privac|confidential", slug.lower())
+    if needs_age and not re.search(rf"(?<!\d){age}\s*\+|(?<!\d){age}\s*(?:years|vuot|jahr|anni|ans|lat|år|jaar)", text, re.I):
+        F.append(f"no age line ({age}+) on this page")
+    # home: working wagering calculator after about 20% of the page, plus the verified bonus T&C table
+    if ptype == "home":
+        cm = re.search(r"^\s*\[\[calculator(?::[^\]]*)?\]\]\s*$", body_np, flags=re.M | re.I)
+        if not cm:
+            F.append("home page has no [[calculator: bonus%|max bonus|wagering]] marker (wagering calculator after ~20% of the page)")
+        elif not (0.1 <= cm.start() / max(len(body_np), 1) <= 0.4):
+            R.append(f"calculator at {int(100 * cm.start() / len(body_np))}% of the page (place it after about 20%)")
+        if not re.search(r"^\|.*(?:wager|kierrä|umsatz|scommess|mise|obrót|omsätt|inzet|rollover|playthrough).*\|", body_np, flags=re.M | re.I):
+            F.append("home page has no bonus T&C table (wagering, max cashout, eligible games, expiry, code)")
+
     # 8 rhythm
     paras = [p for p in re.split(r"\n\s*\n", text) if p.strip()]
     long_p = [p for p in paras if len(words(p)) > 120]

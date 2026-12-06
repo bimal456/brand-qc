@@ -25,6 +25,11 @@ def open_rows(text):
 def main():
     proj = sys.argv[1]
     as_json = "--json" in sys.argv
+    pf = os.path.join(proj, "preflight.json")
+    if not os.path.exists(pf) or not json.load(open(pf)).get("ready"):
+        print("Step 0 not passed: run pipeline/scripts/preflight.py <project> (and record the tool checks). "
+              "Nothing else starts until it says READY.")
+        return
     if not exists(proj, "site.json"):
         print("Step 1 not started: no site.json. Next: brand-intake.")
         return

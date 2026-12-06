@@ -153,6 +153,39 @@ def md_parts(md_text, play_path, host, images, img, design_dir="", ctx=None):
         counter["n"] += 1
         return tpl_inline.replace("{{play}}", play_path).replace("{{label}}", E(label))
     h = re.sub(r"<p>\s*\[\[cta(?::\s*([^\]]*))?\]\]\s*</p>", cta_button, h, flags=re.I)
+
+    # [[calculator: bonus%|max bonus|wagering|b or db]] -> working wagering calculator (home page, after ~20%)
+    def calculator(m):
+        parts = [x.strip() for x in (m.group(1) or "").split("|")] + ["", "", "", ""]
+        pct, cap, wag, base = parts[0] or "100", parts[1] or "0", parts[2] or "35", (parts[3] or "b").lower()
+        L = lambda k, d: E(str((ctx or {}).get(k, "") or d))
+        cid = f"calc{counter.setdefault('calc', 0)}"
+        counter["calc"] += 1
+        return (f'<div class="calc" id="{cid}" data-pct="{E(pct)}" data-cap="{E(cap)}" data-wag="{E(wag)}" data-base="{E(base)}">'
+                f'<p class="calc-h">{L("calc_title", "Wagering calculator")}</p>'
+                f'<label>{L("calc_deposit", "Deposit")} <input type="number" min="0" step="1" value="100" inputmode="decimal"></label>'
+                f'<p>{L("calc_bonus", "Bonus")}: <strong data-out="bonus">0</strong></p>'
+                f'<p>{L("calc_turnover", "Wagering needed")} (x{E(wag)}): <strong data-out="turn">0</strong></p></div>'
+                f'<script>(function(){{var c=document.getElementById("{cid}"),i=c.querySelector("input");'
+                'function r(){var d=parseFloat(i.value)||0,p=parseFloat(c.dataset.pct)||0,cap=parseFloat(c.dataset.cap)||0,'
+                'w=parseFloat(c.dataset.wag)||0,b=d*p/100;if(cap>0&&b>cap)b=cap;'
+                'var t=(c.dataset.base==="db"?d+b:b)*w;c.querySelector("[data-out=bonus]").textContent=b.toFixed(2);'
+                'c.querySelector("[data-out=turn]").textContent=t.toFixed(2);}i.addEventListener("input",r);r();})();</script>')
+    h = re.sub(r"<p>\s*\[\[calculator(?::\s*([^\]]*))?\]\]\s*</p>", calculator, h, flags=re.I)
+    # FAQ section -> numbered dropdowns (<details>), questions from H3s or bold question lines
+    faq_re = r"faq|frequently|usein kysy|domande frequenti|veelgestelde|häufig|questions fréquentes|często zadawane|vanliga frågor|perguntas frequentes|preguntas frecuentes|ofte stillede|ofte stilte|συχνές"
+
+    def faq_block(m):
+        body = re.sub(r"<p>\s*<strong>(.*?\?)\s*</strong>\s*</p>", r"<h3>\1</h3>", m.group(2), flags=re.S)
+        qs = re.split(r"(?=<h3>)", body)
+        head, items = qs[0], []
+        for n, q in enumerate([x for x in qs[1:] if x.strip()], 1):
+            mq = re.match(r"<h3>(.*?)</h3>(.*)", q, re.S)
+            if mq:
+                items.append(f'<details class="faq-item"><summary><span class="faq-n">{n}</span> {mq.group(1)}</summary>'
+                             f'<div class="faq-a">{mq.group(2).strip()}</div></details>')
+        return m.group(1) + head + '<div class="faq">' + "".join(items) + "</div>" if items else m.group(0)
+    h = re.sub(r"(<h2>(?:(?!</h2>).)*(?:" + faq_re + r")(?:(?!</h2>).)*</h2>)(.*?)(?=<h2>|\Z)", faq_block, h, flags=re.S | re.I)
     h = re.sub(r"\[VERIFY:([^\]]*)\]", r'<mark class="verify">[VERIFY:\1]</mark>', h)
     h = re.sub(r"<table>", '<div class="tbl"><table>', h)
     h = re.sub(r"</table>", "</table></div>", h)
@@ -346,7 +379,14 @@ def main():
             })
             out = os.path.join(build, out_path(g["prefix"], meta.get("slug", "/")))
             os.makedirs(os.path.dirname(out), exist_ok=True)
+            if meta.get("slug", "/").strip("/"):
+                ctx["breadcrumb"] = (f'<nav class="crumbs" aria-label="breadcrumb"><a href="{url_for(g["prefix"], "/")}">'
+                                     f'{E(str(labels.get("home", "Home")))}</a> / <span>{E(nav(meta))}</span></nav>')
+            else:
+                ctx["breadcrumb"] = ""
             page_html = fill(tpl("base"), ctx)
+            if ctx["breadcrumb"] and 'class="crumbs"' not in page_html:
+                page_html = re.sub(r"(<main\b[^>]*>)", r"\1" + ctx["breadcrumb"].replace("\\", "\\\\"), page_html, count=1)
             if fav_tags and 'rel="icon"' not in page_html:
                 page_html = re.sub(r"</head>", fav_tags + "\n</head>", page_html, count=1, flags=re.I)
             if 'hreflang="' not in page_html:

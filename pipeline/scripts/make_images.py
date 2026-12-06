@@ -22,6 +22,11 @@ design/image_plan.json:
     {"id": "bonus-games", "source": "games", "page": "it/bonus", "slot": "<section-id>@end", "games": "popular", "limit": 6}
   ]
 }
+- Allowed sources only: chatgpt, api (OpenAI image API), screenshot, user, css, games. Never draw or
+  render images with code (Pillow drawing, SVG or canvas illustrations, HTML screenshots passed off as art).
+- chatgpt / api / screenshot / user items need "origin": where the file came from (ChatGPT chat URL,
+  "openai api", the brand page URL of the screenshot, "user"). Without it the item counts as missing.
+- No images on mandatory pages (responsible gambling, terms, privacy, about, contact).
 - chatgpt: the raw download goes to design/raw/<id>.png (or "file"). Prompt = style + subject.
 - screenshot: "file" is a screenshot in design/raw/, "crop" = x0,y0,x1,y1 in that file's pixels.
 - Every image is cover-cropped to the display ratio and saved at 2x display size as
@@ -106,8 +111,27 @@ def main():
     missing, done = [], 0
     outdir = os.path.join(dz, "assets", "img", "v")
     os.makedirs(outdir, exist_ok=True)
+    mandatory = set()
+    try:
+        site = json.load(open(os.path.join(proj, "site.json"), encoding="utf-8"))
+        for pg in site.get("pages") or []:
+            if isinstance(pg, dict) and pg.get("type") == "mandatory":
+                mandatory.add(str(pg.get("slug", "")).strip("/"))
+    except Exception:
+        pass
     for i in items:
         src = i["source"]
+        if src not in ("chatgpt", "api", "screenshot", "user", "css", "games"):
+            missing.append(f"{i['id']}: source '{src}' not allowed (chatgpt, api, screenshot, user, css, games); "
+                           "never draw images with code")
+            continue
+        if i["page"].split("/", 1)[-1].strip("/") in mandatory and src not in ("css",):
+            missing.append(f"{i['id']}: no images on mandatory pages ({i['page']})")
+            continue
+        if src in ("chatgpt", "api", "screenshot", "user") and not i.get("origin"):
+            missing.append(f"{i['id']}: no 'origin' (where the file came from: the ChatGPT chat, 'openai api', "
+                           "the brand page URL of the screenshot, or 'user'); images made in code are not allowed")
+            continue
         if src == "css":
             if not os.path.exists(os.path.join(dz, i["html"])):
                 missing.append(f"{i['id']}: CSS visual design/{i['html']} not written yet")

@@ -8,8 +8,8 @@ description: Run the Brand QC gate on a casino brand or affiliate site (live URL
 Deterministic QC gate for casino brand sites. The rules live in the script, not in this file. Run it, then report.
 
 ## 1. Get the tool
-The files are in the private GitHub repo `bimal456/brand-qc` (brand_qc.py, browser_qc.js, configs/).
-- In a cloud session: attach the repo (add_repo owner `bimal456`, repo `brand-qc`) and clone it to `/tmp/brand-qc`.
+The files are in the public GitHub repo `bimal456/brand-qc` (brand_qc.py, browser_qc.js, configs/).
+- Get them with `git clone https://github.com/bimal456/brand-qc /tmp/brand-qc` (public repo, no login needed; if it is already there, `git -C /tmp/brand-qc pull`). Works on any account; use add_repo only if git cannot reach github.com.
 - If the repo cannot be reached, ask the user to attach `brand-qc.zip` and unzip it.
 - Install: `pip install beautifulsoup4 lxml --break-system-packages`
 

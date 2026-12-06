@@ -8,7 +8,7 @@ description: Step 4 of the brand-site pipeline. Create the brand's look (theme, 
 Goal: a site that looks like the **original brand's own site**, not an AI template and not a blog article. Every brand gets its own design. You own layout, CSS, templates and images. You never edit `content/` or `seo/`; wording changes go to the content writer as a request.
 
 ## 0. Get the files
-Scripts and the design starter are in the private repo `bimal456/brand-qc` (folder `pipeline/`). Attach it with add_repo (owner `bimal456`, repo `brand-qc`) and clone it.
+Scripts and the design starter are in the public repo `bimal456/brand-qc` (folder `pipeline/`). Get it with `git clone https://github.com/bimal456/brand-qc /tmp/brand-qc` (public repo, no login needed; if it is already there, `git -C /tmp/brand-qc pull`).
 
 ## 1. Research the look (Claude in Chrome)
 1. Open the brand's original site. Record:
@@ -28,11 +28,13 @@ Scripts and the design starter are in the private repo `bimal456/brand-qc` (fold
    - Header nav: follow the original brand's header unless `site.json` `criteria.header_page_links` is false; then the header carries only the logo plus Login/Register and page links move to the sidebar or footer. The current page's link carries `aria-current="page"`; style it.
    - Labels and the footer legal line never mention the operator company. The footer may show the verified licence fact from site.json (regulator and licence number, word for word), never one that is not verified. The login label is the geo's normal login word (Login, Accedi, Kirjaudu), never "Access Account".
    - `theme.json`: brand name, logo token (inline SVG or `<img>` with width and height), labels per geo (any extra label key becomes a template token), `toc` on or off.
-2. Images: follow section 2b. No images of real people.
+2. Images: follow section 2b. No images of real people. **Never make images with code** (Pillow drawing, SVG or canvas illustrations, rendered HTML passed off as art, stock-looking AI placeholders): every image comes from ChatGPT (Chrome or the OpenAI API), a screenshot of the original brand site, or the user, and its `origin` is recorded in `design/image_plan.json` (`make_images.py` refuses items without it). If no real source is available, use a CSS visual in that slot and list it as "image missing" in the report; do not invent one. No images on mandatory pages. Image alt = the section heading it belongs to; images sit only directly under an H2 or at the end of a section (`<id>@end`), never between paragraphs or under an H3, with no empty gaps around side images. `design/assets/img/og.jpg` (1200x630) is required (og image on every page).
    **Favicon:** take the brand's square icon (the original site's favicon or app icon, or the logo mark cropped square, at least 180px) and run `python3 pipeline/scripts/make_images.py <project> --favicon <image>`. It writes `favicon.ico`, `favicon-32.png` and `apple-touch-icon.png` (set `"icon_bg"` in `image_plan.json` for the touch icon background). The build adds the icon tags to every page and refuses a final build without them.
 3. Rules from the user:
    - Look of the original brand, unique per brand; never the same template with a new colour. No badge, pill or checkmark overload, no identical repeated card blocks, no letter-badge placeholder logos.
-   - No accordion FAQ unless site.json allows it. No age-gate popup.
+   - FAQ: the build turns the FAQ section into numbered dropdowns (`.faq-item` `<details>`, number badge `.faq-n`); style them in the brand colours. No age-gate popup.
+   - Breadcrumb: the build adds a short visible breadcrumb (`.crumbs`, "Home / Login") to every page except home; keep it visible and small.
+   - Wagering calculator: `[[calculator: bonus%|max bonus|wagering|b or db]]` in the home content becomes a working calculator (`.calc`); style it like the brand. Optional labels per geo in theme.json: `calc_title`, `calc_deposit`, `calc_bonus`, `calc_turnover`.
    - No `#` in any href: same-page jumps use `<button data-jump="id">` (handled by `assets/js/site.js`).
    - CTA buttons: `[[cta]]` markers in the content render as `<div class="cta-inline-wrap"><a class="btn btn-main">` (override with `templates/blocks/cta_inline.html`, tokens `{{play}}` `{{label}}`). Play links in the text are not allowed; at most 4 play buttons inside `<main>` (header and footer buttons do not count). Labels come from theme.json `cta_labels` (`|` separated) or `cta_play`.
    - No table of contents on brand sites (`site_type` brand, the default): the build drops the TOC aside; never add one by hand.

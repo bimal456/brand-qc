@@ -6,6 +6,7 @@ Agents never rely on each other's memory: every step reads files from the projec
 
 | Step | Skill | Reads | Writes | Owns |
 |---|---|---|---|---|
+| 0 Ready | orchestrator (`preflight.py` + one real call per tool) | repo, Chrome, ChatGPT, DataForSEO, gConsole | `preflight.json` | nothing starts until READY |
 | 1 Intake | `brand-intake` | user input, brand's real site | `site.json`, `qc/config.json` | brand facts, site criteria |
 | 2 SERP architect | `serp-architect` | `site.json` | `brief/<geo>/<page>/serp.json`, `consensus.md`, `outline.md`, `brief/APPROVAL.md` | page structure |
 | 3 Content | `content-writer`, then `humanize-pass` | `site.json`, approved outlines | `content/<geo>/<page>.md` | all wording |

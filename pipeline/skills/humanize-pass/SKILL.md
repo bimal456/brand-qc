@@ -8,7 +8,7 @@ description: Step 3b of the brand-site pipeline. Run three separate passes on a 
 Goal: the same page, reading like an experienced person wrote it. Runs on `content/<geo>/<page>.md` after the content writer's self-check passes.
 
 ## 0. Get the files
-The check script is in the private repo `bimal456/brand-qc` (folder `pipeline/`). Attach it with add_repo (owner `bimal456`, repo `brand-qc`) and clone it.
+The check script is in the public repo `bimal456/brand-qc` (folder `pipeline/`). Get it with `git clone https://github.com/bimal456/brand-qc /tmp/brand-qc` (public repo, no login needed; if it is already there, `git -C /tmp/brand-qc pull`).
 
 ## Hard limits (all passes)
 - Do not change headings, their order or their level, lists, numbered steps or tables (their wording may be tightened), the front-matter, facts, numbers, links or `[VERIFY]` placeholders.
