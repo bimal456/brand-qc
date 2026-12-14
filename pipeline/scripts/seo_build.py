@@ -179,7 +179,10 @@ def main():
             if slug not in ("", "/"):
                 crumbs.append({"@type": "ListItem", "position": 2, "name": meta.get("nav_label") or meta.get("h1", ""), "item": url})
             graph.append({"@type": "BreadcrumbList", "@id": url + "#breadcrumb", "itemListElement": crumbs})
-            for hn, (ht, steps) in enumerate(howto_items(md)[:3]):
+            # HowTo only for real procedures: site.json "howto_headings" (list of exact headings) limits which numbered lists become HowTo
+            allow = site.get("howto_headings")
+            hts = [x for x in howto_items(md) if allow is None or x[0] in allow]
+            for hn, (ht, steps) in enumerate(hts[:3]):
                 graph.append({"@type": "HowTo", "@id": f"{url}#howto-{hn + 1}", "name": ht, "inLanguage": g["hreflang"],
                               "step": [{"@type": "HowToStep", "position": i + 1, "text": st[:300]}
                                        for i, st in enumerate(steps)]})
