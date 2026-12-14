@@ -20,7 +20,7 @@ Reads site.json and content/<geo>/<page>.md front-matter. Writes:
 site.json keys used: domain, brand, geos[], pages[] (slug or slugs{geo}, type), play_path,
 link_router (true default: Cloudflare link-router worker handles /play, /go, /visit, /out),
 affiliate_link (only used when link_router is false), indexing ("index" default | "noindex"), www (false default).
-The og image is /assets/img/og.jpg when design/assets/img/og.jpg exists (1200x630, made by the designer).
+The og image is /assets/img/og/<geo>-<page>.jpg or og/<page>.jpg when it exists (one per page, 1200x630, made by the designer), else /assets/img/og.jpg.
 """
 import html
 import json
@@ -130,7 +130,7 @@ def main():
             locale = g["hreflang"].replace("-", "_")
             tags = [
                 f'<meta name="robots" content="{"noindex, nofollow" if noindex else "index, follow, max-image-preview:large"}">',
-                f'<meta property="og:type" content="{"website" if slug in ("", "/") else "article"}">',
+                f'<meta property="og:type" content="website">',
                 f'<meta property="og:site_name" content="{E(site["brand"], quote=True)}">',
                 f'<meta property="og:locale" content="{locale}">',
                 f'<meta property="og:title" content="{E(meta.get("title", ""), quote=True)}">',
@@ -140,10 +140,18 @@ def main():
                 f'<meta name="twitter:title" content="{E(meta.get("title", ""), quote=True)}">',
                 f'<meta name="twitter:description" content="{E(meta.get("description", ""), quote=True)}">',
             ]
-            if og_img:
-                tags += [f'<meta property="og:image" content="{base}/assets/img/og.jpg">',
+            # per-page og image: design/assets/img/og/<geo>-<page>.jpg, then og/<page>.jpg, else the site-wide og.jpg
+            og_rel = None
+            for cand in (f"og/{g['code']}-{name}.jpg", f"og/{name}.jpg"):
+                if os.path.exists(os.path.join(proj, "design", "assets", "img", cand)):
+                    og_rel = cand
+                    break
+            if og_rel is None and og_img:
+                og_rel = "og.jpg"
+            if og_rel:
+                tags += [f'<meta property="og:image" content="{base}/assets/img/{og_rel}">',
                          '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
-                         f'<meta name="twitter:image" content="{base}/assets/img/og.jpg">']
+                         f'<meta name="twitter:image" content="{base}/assets/img/{og_rel}">']
             for hl, u in alts:
                 tags.append(f'<link rel="alternate" hreflang="{hl}" href="{u}">')
             tags.append(f'<link rel="alternate" hreflang="x-default" href="{xdef}">')
