@@ -14,7 +14,7 @@ Scripts are in the public repo `bimal456/brand-qc` (folder `pipeline/`). Get it 
 1. Check `site.json`: `affiliate_link` is a real URL, `indexing` is set (`index` or `noindex`), `www` is set, every geo has `hreflang`, every page has its `slug` (or `slugs` per geo). Ask the user for anything missing; never invent an affiliate link.
 2. Run `python3 pipeline/scripts/seo_build.py <project>`. It writes:
    - `seo/head/<geo>/<page>.html`: robots meta, og and twitter tags, hreflang (self, other geos, x-default), JSON-LD (Organization, WebSite, WebPage, BreadcrumbList, FAQPage when the page has an FAQ section). Never Review or AggregateRating schema.
-   - `seo/files/`: robots.txt, sitemap.xml with alternates, `_redirects` and `_headers` (Cloudflare), `.htaccess` (cPanel: https, canonical host, clean URLs, play redirect).
+   - `seo/files/`: robots.txt, sitemap.xml with alternates and each page's `lastmod` (the date its content file last changed), `sitemap.css` (shows the sitemap in browsers as "XML sitemap - <Brand>" with numbered cards, URL and last-modified date, in the site's colours from `design/assets/css/site.css`; CSS, not XSLT, because Chrome no longer runs XSLT), `_redirects` and `_headers` (Cloudflare), `.htaccess` (cPanel: https, canonical host, clean URLs, play redirect).
 3. If the designer has not made `design/assets/img/og.jpg` (1200x630), ask the designer for it: every page needs an og image. Meta title 55-60 characters and description 150-160 with a soft CTA and "18+" (the geo's `min_age`), both starting with the focus keyword.
 
 ## 2. On-page checks and requests

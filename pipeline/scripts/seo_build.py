@@ -23,6 +23,7 @@ affiliate_link (only used when link_router is false), indexing ("index" default 
 The og image is /assets/img/og.jpg when design/assets/img/og.jpg exists (1200x630, made by the designer).
 """
 import html
+import datetime
 import json
 import os
 import re
@@ -87,6 +88,43 @@ def howto_items(md_text):
         if len(steps) >= 2:
             out.append((re.sub("<.*?>", "", m.group(2)).strip(), steps))
     return out
+
+
+def sitemap_css(proj, site):
+    """CSS that shows sitemap.xml as a card list in the site's colours: "XML sitemap - <Brand>" heading,
+    numbered cards with the URL and its last-modified date. Colours come from the site's own design tokens."""
+    tokens = {}
+    css_p = os.path.join(proj, "design", "assets", "css", "site.css")
+    if os.path.exists(css_p):
+        root = re.search(r":root\s*\{([^}]*)\}", open(css_p, encoding="utf-8").read())
+        if root:
+            tokens = dict(re.findall(r"--([\w-]+)\s*:\s*([^;]+);", root.group(1)))
+    sc = site.get("sitemap_colors", {})
+    pick = lambda key, names, default: sc.get(key) or next((tokens[n].strip() for n in names if tokens.get(n)), default)
+    bg = pick("bg", ["bg", "background"], "#0f1115")
+    card = pick("card", ["surface", "card", "panel"], "#1a1d24")
+    ink = pick("text", ["ink", "text", "fg"], "#ffffff")
+    muted = pick("muted", ["muted"], "rgba(255,255,255,.65)")
+    acc = pick("accent", ["c1", "accent", "primary"], "#3b82f6")
+    line = pick("line", ["line", "border"], "rgba(255,255,255,.12)")
+    brand = re.sub(r'["\\\n]', "", str(site.get("brand", "")))
+    return f"""@namespace sm url(http://www.sitemaps.org/schemas/sitemap/0.9);
+@namespace xhtml url(http://www.w3.org/1999/xhtml);
+sm|urlset{{display:block;max-width:860px;margin:0 auto;padding:32px 16px;background:{bg};color:{ink};
+  font-family:Poppins,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;counter-reset:c;min-height:100vh}}
+:root{{background:{bg}}}
+sm|urlset::before{{content:"XML sitemap - {brand}";display:block;font-size:28px;font-weight:700;margin:0 0 24px;
+  padding-left:12px;border-left:4px solid {acc}}}
+sm|url{{display:block;position:relative;counter-increment:c;background:{card};border:1px solid {line};border-radius:12px;
+  padding:14px 16px 14px 60px;margin:0 0 10px}}
+sm|url::before{{content:counter(c);position:absolute;left:16px;top:50%;transform:translateY(-50%);width:30px;height:30px;
+  border-radius:50%;background:{acc};color:{bg};font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}}
+sm|loc{{display:block;color:{acc};word-break:break-all;font-size:15px}}
+sm|lastmod{{display:block;color:{muted};font-size:13px;margin-top:4px}}
+sm|lastmod::before{{content:"last modified: "}}
+xhtml|link{{display:none}}
+sm|urlset::after{{content:counter(c) " URLs";display:block;color:{muted};font-size:13px;margin-top:16px}}
+"""
 
 
 def main():
@@ -184,22 +222,28 @@ def main():
             out = os.path.join(proj, "seo", "head", g["code"], f"{name}.html")
             os.makedirs(os.path.dirname(out), exist_ok=True)
             open(out, "w", encoding="utf-8").write("\n".join(tags) + "\n")
-            sitemap_urls.append((url, alts, xdef))
+            src = os.path.join(proj, "content", g["code"], f"{name}.md")
+            lastmod = datetime.date.fromtimestamp(os.path.getmtime(src)).isoformat() if os.path.exists(src) \
+                else datetime.date.today().isoformat()   # the page's own last change, not the build day
+            sitemap_urls.append((url, alts, xdef, lastmod))
 
     files = os.path.join(proj, "seo", "files")
     os.makedirs(files, exist_ok=True)
     open(os.path.join(files, "robots.txt"), "w").write(
         f"User-agent: *\n{'Disallow: /' if noindex else 'Allow: /'}\nDisallow: {play}\n\nSitemap: {base}/sitemap.xml\n")
+    # sitemap.xml with lastmod, shown in browsers as a styled card list through CSS (XSLT no longer works in Chrome)
     sm = ['<?xml version="1.0" encoding="UTF-8"?>',
+          '<?xml-stylesheet type="text/css" href="/sitemap.css"?>',
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
-    for url, alts, xdef in sitemap_urls:
-        sm.append(f"  <url><loc>{url}</loc>")
+    for url, alts, xdef, lastmod in sitemap_urls:
+        sm.append(f"  <url>\n    <loc>{url}</loc>\n    <lastmod>{lastmod}</lastmod>")
         for hl, u in alts:
             sm.append(f'    <xhtml:link rel="alternate" hreflang="{hl}" href="{u}"/>')
         sm.append(f'    <xhtml:link rel="alternate" hreflang="x-default" href="{xdef}"/>')
         sm.append("  </url>")
     sm.append("</urlset>")
-    open(os.path.join(files, "sitemap.xml"), "w").write("\n".join(sm) + "\n")
+    open(os.path.join(files, "sitemap.xml"), "w", encoding="utf-8").write("\n".join(sm) + "\n")
+    open(os.path.join(files, "sitemap.css"), "w", encoding="utf-8").write(sitemap_css(proj, site))
     router = site.get("link_router", True)
     aff = site.get("affiliate_link", "")
     if not aff.startswith("http"):

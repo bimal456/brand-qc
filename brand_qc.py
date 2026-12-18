@@ -573,7 +573,7 @@ def check_page(path_url, raw, soup, cfg, rep, site_files, page_type, internal_ho
             q = None
             words = 0
             for el in faq_h2.find_all_next():
-                if el.name == "h2":
+                if el.name in ("h2", "section", "aside") or main_el not in el.parents:   # stop at the next section or when leaving <main> (footer text is not an answer)
                     break
                 if el.name in ("h3", "h4", "summary", "dt"):
                     if q and words > FAQ_ANSWER_MAX:
@@ -782,7 +782,22 @@ def run(site_dir, cfg):
     if not os.path.exists(sm):
         rep.add("Sitemap", "FAIL", "site", "sitemap.xml missing")
     else:
-        locs = re.findall(r"<loc>\s*([^<]+)\s*</loc>", open(sm, encoding="utf-8", errors="ignore").read())
+        sm_raw = open(sm, encoding="utf-8", errors="ignore").read()
+        locs = re.findall(r"<loc>\s*([^<]+)\s*</loc>", sm_raw)
+        # shown in browsers as a styled card list: CSS stylesheet (XSLT no longer runs in Chrome), lastmod on every URL
+        pi = re.search(r'<\?xml-stylesheet[^>]*type="([^"]+)"[^>]*href="([^"]+)"', sm_raw)
+        if not pi:
+            rep.add("Sitemap", "FAIL", "/sitemap.xml", "no stylesheet: sitemap.xml must render as a styled card list "
+                    '(<?xml-stylesheet type="text/css" href="/sitemap.css"?>); rerun seo_build.py')
+        elif "xsl" in pi.group(1).lower():
+            rep.add("Sitemap", "FAIL", "/sitemap.xml", "XSL stylesheet: Chrome no longer runs XSLT, so the sitemap shows as raw XML; "
+                    "use the CSS stylesheet from seo_build.py")
+        elif not os.path.exists(os.path.join(site_dir, pi.group(2).lstrip("/"))):
+            rep.add("Sitemap", "FAIL", "/sitemap.xml", f"{pi.group(2)} missing from the build")
+        n_url = len(re.findall(r"<url>", sm_raw))
+        n_lm = len(re.findall(r"<lastmod>\s*\d{4}-\d{2}-\d{2}", sm_raw))
+        if n_url and n_lm < n_url:
+            rep.add("Sitemap", "FAIL", "/sitemap.xml", f"{n_url - n_lm} URL(s) without a lastmod date")
         sm_paths = {(urlparse(l).path.rstrip("/") or "/") for l in locs}
         for up in pages:
             if up not in sm_paths:
@@ -843,6 +858,12 @@ def mirror_site(base_url, max_pages=200, extra_paths=None):
             locs += re.findall(r"<loc>\s*([^<]+?)\s*</loc>", t)
     if st == 200:
         open(os.path.join(out, "sitemap.xml"), "w", encoding="utf-8").write(sm)
+        pi = re.search(r'<\?xml-stylesheet[^>]*href="(/[^"]+)"', sm)
+        if pi:  # keep the sitemap's stylesheet so the check can see it is served
+            stC, css, _ = _get(base_url + pi.group(1))
+            if stC == 200:
+                os.makedirs(os.path.dirname(os.path.join(out, pi.group(1).lstrip("/"))) or out, exist_ok=True)
+                open(os.path.join(out, pi.group(1).lstrip("/")), "w", encoding="utf-8").write(css)
     stR, rb, _ = _get(base_url + "/robots.txt")
     if stR == 200:
         open(os.path.join(out, "robots.txt"), "w", encoding="utf-8").write(rb)
